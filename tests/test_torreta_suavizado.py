@@ -1,0 +1,70 @@
+import unittest
+
+from web.core.torreta import FiltroCentro, PASO_MAX, _limitar
+
+
+class FiltroCentroTests(unittest.TestCase):
+    def test_requiere_tres_muestras_para_adquirir_objetivo(self):
+        filtro = FiltroCentro()
+
+        self.assertIsNone(filtro.actualizar(80, 120))
+        self.assertIsNone(filtro.actualizar(82, 119))
+        self.assertEqual(filtro.actualizar(81, 121), (81.0, 121.0))
+
+    def test_suaviza_pequenas_variaciones(self):
+        filtro = FiltroCentro()
+        for _ in range(3):
+            centro = filtro.actualizar(100, 100)
+
+        filtrado = filtro.actualizar(120, 100)
+
+        self.assertIsNotNone(filtrado)
+        self.assertGreater(filtrado[0], centro[0])
+        self.assertLess(filtrado[0], 120)
+
+    def test_rechaza_salto_hasta_confirmar_nueva_posicion(self):
+        filtro = FiltroCentro()
+        for _ in range(3):
+            centro = filtro.actualizar(70, 100)
+
+        self.assertIsNone(filtro.actualizar(230, 100))
+        self.assertIsNone(filtro.actualizar(232, 101))
+        nuevo_centro = filtro.actualizar(231, 99)
+
+        self.assertEqual(nuevo_centro, (231.0, 99.0))
+        self.assertGreater(nuevo_centro[0], centro[0] + 100)
+
+    def test_perdida_requiere_nueva_adquisicion_estable(self):
+        filtro = FiltroCentro()
+        for _ in range(3):
+            filtro.actualizar(100, 100)
+
+        filtro.reiniciar()
+
+        self.assertIsNone(filtro.actualizar(220, 100))
+        self.assertIsNone(filtro.actualizar(221, 100))
+        self.assertEqual(filtro.actualizar(219, 100), (219.0, 100.0))
+
+    def test_alternar_dos_rostros_no_mueve_el_centro_aceptado(self):
+        filtro = FiltroCentro()
+        for _ in range(3):
+            centro = filtro.actualizar(70, 100)
+
+        for x in (230, 72, 232, 68, 228, 71):
+            centro_filtrado = filtro.actualizar(x, 100)
+            if centro_filtrado is not None:
+                self.assertLess(abs(centro_filtrado[0] - centro[0]), 10)
+
+        self.assertLess(abs(filtro.x - centro[0]), 1)
+        self.assertEqual(filtro.y, centro[1])
+
+
+class LimiteVelocidadTests(unittest.TestCase):
+    def test_correccion_por_ciclo_limitada_en_ambos_sentidos(self):
+        self.assertEqual(_limitar(100), PASO_MAX)
+        self.assertEqual(_limitar(-100), -PASO_MAX)
+        self.assertEqual(_limitar(0.2), 0.2)
+
+
+if __name__ == "__main__":
+    unittest.main()

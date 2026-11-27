@@ -264,7 +264,7 @@ CAMARA_URL=http://<ip-de-la-camara>:81/stream python3 web/app.py
   retícula. Indicador CONECTANDO/RECONECTANDO/SIN SEÑAL y contador de FPS.
 - **U2 · Torreta**: interruptor AUTO/MANUAL, cruceta (también con las flechas
   del teclado), deslizadores PAN 10-170° / TILT 20-160° (ángulos siempre
-  saturados) y botón PARADA.
+  saturados), movimiento AUTO suavizado y botón PARADA.
 - **R1/R2 · Terminal y telemetría**: registro de eventos con hora y
   medidores (FPS, latencias de detección/reconocimiento, caras, modo).
 
@@ -283,8 +283,17 @@ CAMARA_URL=http://<ip-de-la-camara>:81/stream python3 web/app.py
   de YuNet: `alignCrop` necesita los 5 landmarks reales de la cara.
 - Con la torreta desconectada la web funciona igualmente en modo solo vídeo y
   lo indica ("TORRETA: DESCONECTADA"); reintenta la conexión cada 5 s.
+- El seguimiento AUTO filtra el centro de la cara, confirma la adquisición y
+  rechaza saltos de posición compatibles con cambio de identidad; la velocidad
+  queda limitada a 10°/s para evitar sacudidas.
 - Nombres saneados (letras/números/`-`/`_`, máx. 24): se rechazan rutas tipo
   `../`. Escritura atómica al registrar (temporal + `os.replace`).
+
+### Pruebas
+
+```bash
+python3 -m unittest discover -s tests -v
+```
 
 ### Problemas de la web
 
