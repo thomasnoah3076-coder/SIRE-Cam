@@ -1,0 +1,297 @@
+# Torreta ESP32 + ESP32-CAM
+
+Proyecto de torreta pan/tilt controlada por una ESP32 WROOM-32D, con
+seguimiento visual mediante una ESP32-CAM (AI-Thinker) que transmite por WiFi.
+
+## Requisitos
+
+- Python 3.10 o posterior y las dependencias de `requirements.txt`.
+- Arduino IDE o `arduino-cli` con el core ESP32 instalado para cargar firmware.
+- Una ESP32-CAM y una ESP32 para los servos; la cámara usa WiFi de 2.4 GHz.
+- Linux: el usuario debe tener acceso al puerto serie (por ejemplo, pertenecer
+  al grupo `dialout`).
+
+Los datos de registro facial, la configuración local, los entornos virtuales,
+las credenciales WiFi y las copias de firmware locales están excluidos del
+repositorio. Configura los sketches con tu red antes de flashearlos.
+
+## Contenido
+
+| Ruta | Descripción |
+|---|---|
+| `firmware/turret/esp32/` | Firmware de los servos (pan GPIO18, tilt GPIO19) |
+| `firmware/turret/libraries/ESP32Servo/` | Librería ESP32Servo incluida |
+| `firmware/camera/default/` | Sketch base para ESP32-CAM AI-Thinker |
+| `firmware/camera/iphone/` | Variante para hotspot de iPhone |
+| `firmware/camera/sam/` | Variante alternativa de cámara |
+| `firmware/camera/sihsas/` | Variante con diagnóstico WiFi |
+| `modelos/` | Modelos YuNet y SFace requeridos por visión |
+| `rostros/` | Directorio local de registros; fotos y embeddings no se versionan |
+| `seg_ros.py` | Seguimiento de rostros |
+| `seguir_figura_linea.py` | Seguimiento de triángulo / cuadrado / círculo |
+| `probar_torreta.py` | Prueba de cableado: centra, barre y permite mover a mano |
+| `torreta_serial.py` | Módulo común: busca la torreta y solo acepta el puerto que responde `Posicion actual` |
+| `deteccion_figuras.py` | Detección de figuras dibujadas a mano (usado por `seguir_figura_linea.py`) |
+| `web/` | Panel web local: rostros + vídeo + torreta (`python3 web/app.py` → <http://127.0.0.1:5000>) |
+| `tests/` | Pruebas unitarias de seguimiento y control |
+
+## 1. Preparar Python
+
+Desde la raíz del repositorio, crea el entorno virtual e instala las dependencias:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Comprueba que OpenCV abre ventanas:
+
+```bash
+python3 -c "import cv2; print(cv2.__version__)"
+```
+
+### Permiso del puerto USB
+
+Tu usuario debe pertenecer al grupo `dialout`:
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
+Después **cierra sesión y vuelve a entrar** (o reinicia). Para ver el puerto:
+
+```bash
+python3 -m serial.tools.list_ports -v
+```
+
+Normalmente será `/dev/ttyUSB0` (CP2102/CH340) o `/dev/ttyACM0`.
+
+## 2. Flashear la ESP32 de los servos
+
+1. Arduino IDE 2.x con el core **ESP32 3.x** instalado.
+2. Copia `firmware/turret/libraries/ESP32Servo` a `~/Arduino/libraries/`
+   (o instala *ESP32Servo* desde el Library Manager).
+3. Abre `firmware/turret/esp32/torreta_ESP32.ino`.
+4. Placa: **ESP32 Dev Module**. Puerto: el que aparezca.
+5. Sube el sketch.
+
+Protocolo Serial (115200 baudios):
+
+| Comando | Acción |
+|---|---|
+| `90,90\n` | Ángulos absolutos pan,tilt |
+| `w` / `s` | Inclinar arriba / abajo |
+| `a` / `d` | Girar izquierda / derecha |
+| `c` | Centrar |
+| `i` | Informar posición actual |
+
+## 3. Flashear la ESP32-CAM
+
+1. Abre una variante, por ejemplo
+   `firmware/camera/iphone/CameraWebServer.ino` o
+   `firmware/camera/sihsas/CameraWebServer.ino`.
+2. Placa: **AI Thinker ESP32-CAM**.
+3. Partition Scheme: **Huge APP (3MB No OTA/1MB SPIFFS)**.
+4. Sustituye `YOUR_WIFI_SSID` y `YOUR_WIFI_PASSWORD` al inicio del sketch por
+   las credenciales locales de tu red. No publiques esos valores.
+5. Sube el sketch **sin** la ESP32 de los servos conectada (para no confundir puertos).
+6. Abre el monitor Serie a **115200** y espera:
+
+```
+WiFi conectado
+IP de la cámara: <CAMERA_IP>
+Stream: http://<CAMERA_IP>:81/stream
+```
+
+> El ESP32 solo conecta a **2.4 GHz**. En el hotspot del iPhone activa
+> **"Máxima compatibilidad"**. La IP cambia según el hotspot: cópiala del monitor Serie.
+
+## 4. Ejecutar los scripts
+
+Indica la dirección de la cámara mediante una variable de entorno:
+
+```bash
+export CAMARA_URL="http://<CAMERA_IP>:81/stream"
+export PUERTO_ESP32="/dev/ttyUSB0"   # opcional, si la autodetección falla
+
+python3 seg_ros.py
+# o
+python3 seguir_figura_linea.py
+```
+
+- `seg_ros.py`: detecta rostros y mantiene la cara centrada. `q` para salir.
+- `seguir_figura_linea.py`: `1` triángulo, `2` cuadrado, `3` círculo, `q` salir.
+
+Ajuste del seguimiento (al inicio de cada script):
+
+| Parámetro | Valor | Efecto |
+|---|---|---|
+| `ZONA_MUERTA` | 30 px | Margen alrededor del centro donde no se mueve (evita temblores) |
+| `GANANCIA` | 0.03 °/px | Más alto = reacciona más rápido, pero puede oscilar |
+| `PASO_MAX` | 3° | Tope de grados por orden |
+| `INTERVALO_ORDENES` | 0.1 s | Tiempo mínimo entre órdenes a los servos |
+
+Los scripts procesan siempre la imagen más reciente del stream (descartan las
+atrasadas) y, si hay varios rostros, siguen el más grande.
+
+Si los servos giran al revés, invierte el signo del paso en el eje correspondiente
+(los servos pueden estar montados en espejo). Con el montaje actual el sentido
+es correcto.
+
+### Detección de figuras (`deteccion_figuras.py`)
+
+Diseñada para dibujos a mano (lápiz o marcador) sobre papel, aunque tengan
+esquinas sin cerrar, varias pasadas o renglones:
+
+1. Umbral adaptativo para separar la tinta del papel.
+2. Agrupa trazos cercanos y toma su envolvente convexa (cierra los huecos).
+3. Valida que sea un contorno dibujado: tinta en casi todo el perímetro,
+   interior sin tinta, e interior de papel uniforme y tan claro como el papel
+   que lo rodea (descarta manos y caras, y funciona aunque haya una ventana).
+4. Clasifica: 3 vértices = triángulo (también con una punta achatada),
+   4 vértices con esquinas de 55°–125° = cuadrado, contorno redondo = círculo.
+
+Resultados medidos con la cámara real:
+
+| Figura | Detección (seguimiento en vivo) | Falsos positivos (108 imágenes grabadas) |
+|---|---|---|
+| Triángulo | 89 % | 0 % |
+| Cuadrado | 92 % | 0 % |
+| Círculo | 84 % | 0 % |
+
+Consejos: la figura debe verse **completa** (si sale cortada por el borde no se
+detecta), a 40–60 cm, y mejor con trazo grueso. Los umbrales están en
+`PARAMS` al inicio del módulo. En la ventana, la figura buscada se marca en
+verde y las demás figuras detectadas en gris.
+
+Conexión para el sistema completo: la **torreta por USB** al portátil (órdenes
+Serial) y la **cámara solo con alimentación** del buck de 5 V (el video va por WiFi).
+
+## 5. Probar la torreta antes de usar la cámara
+
+Este script no necesita la ESP32-CAM. Sirve para validar cableado, fuente y
+sentido de giro de los servos:
+
+```bash
+source .venv/bin/activate
+python3 probar_torreta.py
+```
+
+Qué hace:
+
+1. Comprueba que el firmware responde al comando `i` (si no, avisa de que hay
+   que volver a flashear `torreta_ESP32.ino`).
+2. Centra la torreta en 90,90.
+3. Barrido horizontal 90→150→30→90 y vertical 90→130→50→90.
+4. Abre un modo interactivo: `w/a/s/d`, `c`, `i`, `120,60` o `q`.
+
+Opciones útiles:
+
+```bash
+python3 probar_torreta.py --puerto /dev/ttyUSB0
+python3 probar_torreta.py --paso 20 --espera 0.4
+python3 probar_torreta.py --sin-barrido          # solo modo interactivo
+python3 probar_torreta.py --sin-interactivo      # solo el barrido
+```
+
+## 6. Alimentación
+
+```
+Fuente 12 V ──> Buck 5 V / 3 A ──┬──> Servos SG90/MG90S (5 V)
+                                 ├──> ESP32-CAM (pin 5V)
+                                 └──> ESP32 WROOM (pin 5V / VIN)
+GND fuente ──── GND buck ────────┴──> GND de todas las placas (GND común)
+```
+
+- Comprueba la tensión real del cargador: muchos portátiles dan **19 V**, no 12 V.
+  El buck debe aceptar esa entrada o se dañará.
+- **Nunca** alimentes los servos desde el pin `3V3` del ESP32.
+- El GND debe ser común entre buck, ESP32 y cámara.
+- Añade un condensador de 470–1000 µF en la línea de 5 V junto a los servos.
+- Con SG90/MG90S, 3 A es suficiente; con MG996R no lo sería.
+- No alimentes la ESP32-CAM desde el programador de 3.3 V: usa el pin 5V.
+
+## 7. Antena externa (importante)
+
+La placa AI-Thinker trae antena de PCB. Para usar la antena externa hay que
+**mover la resistencia de 0 Ω** del pad de antena integrada al conector IPEX.
+Por software no se puede cambiar. Si no se movió, la antena externa no funciona.
+
+## 8. Problemas frecuentes
+
+| Síntoma | Causa / solución |
+|---|---|
+| `Permission denied: /dev/ttyUSB0` | Falta el grupo `dialout` (cerrar sesión tras añadirlo) |
+| `No module named cv2` | Activar el venv e instalar `requirements.txt` |
+| Los servos no se mueven | Puerto equivocado o firmware antiguo (debe aceptar `PAN,TILT`) |
+| La cámara no conecta | Red de 5 GHz, clave incorrecta o falta "Máxima compatibilidad" |
+| `Camera init failed with error 0x...` | Placa mal seleccionada o cámara mal conectada |
+| Reinicios al mover servos | Fuente insuficiente, falta GND común o falta condensador |
+| El video va a tirones | Baja la resolución en el sketch (QVGA ya está puesto) |
+| `cv2.imshow` no abre ventana | Ejecutar dentro de la sesión gráfica (no por SSH sin X) |
+
+## 9. Panel web local
+
+Interfaz completa del proyecto en el navegador: gestor de rostros, vídeo en
+vivo anotado y control de la torreta (AUTO/MANUAL/PARO) en una sola página.
+
+### Arranque
+
+```bash
+cd SIRE-Cam
+source .venv/bin/activate
+cp web/config.example.json web/config.json
+python3 web/app.py
+```
+
+Abre <http://127.0.0.1:5000> (solo local, nunca expuesto a la red).
+
+Si la IP de la cámara cambió:
+
+```bash
+CAMARA_URL=http://<ip-de-la-camara>:81/stream python3 web/app.py
+```
+
+### Qué incluye
+
+- **U3 · Memoria de rostros**: 5 zócalos. REGISTRAR toma 25 capturas desde la
+  cámara (con progreso en vivo y CANCELAR seguro); SEGUIR elige a quién sigue
+  la torreta y activa el modo AUTO (se guarda localmente en `web/config.json`); BORRAR
+  elimina registro y miniatura (modal de confirmación). Compatible con los
+  `.npy` de `registrar_rostro.py` / `reconocer_rostro.py`, en ambos sentidos.
+- **J1 · Vídeo**: stream MJPEG anotado con cajas, nombres, similitud y
+  retícula. Indicador CONECTANDO/RECONECTANDO/SIN SEÑAL y contador de FPS.
+- **U2 · Torreta**: interruptor AUTO/MANUAL, cruceta (también con las flechas
+  del teclado), deslizadores PAN 10-170° / TILT 20-160° (ángulos siempre
+  saturados) y botón PARADA.
+- **R1/R2 · Terminal y telemetría**: registro de eventos con hora y
+  medidores (FPS, latencias de detección/reconocimiento, caras, modo).
+
+### Funcionamiento interno
+
+- Un único hilo dueño de la cámara (reconexión automática; usa el último JPEG
+  del búfer para evitar retraso) y un único hilo dueño del puerto serie (con
+  verificación vía `torreta_serial.py` y límite de envío de 10 órdenes/s).
+- YuNet en cada fotograma (~2 ms) y SFace solo al aparecer una cara y luego
+  cada 6 fotogramas; entre medias la identidad se mantiene por proximidad de
+  cajas y sobrevive a fallos aislados de detección (memoria de ~10 fotogramas).
+  No se usa `FaceRecognizerSF.match()` (crashea en OpenCV 4.14): la similitud
+  coseno se calcula con NumPy. Se acepta el nombre con similitud ≥ 0.55, o
+  ≥ 0.45 si además saca 0.10 de margen a la siguiente persona (medido con las
+  personas reales del proyecto). El embedding se calcula con la fila completa
+  de YuNet: `alignCrop` necesita los 5 landmarks reales de la cara.
+- Con la torreta desconectada la web funciona igualmente en modo solo vídeo y
+  lo indica ("TORRETA: DESCONECTADA"); reintenta la conexión cada 5 s.
+- Nombres saneados (letras/números/`-`/`_`, máx. 24): se rechazan rutas tipo
+  `../`. Escritura atómica al registrar (temporal + `os.replace`).
+
+### Problemas de la web
+
+| Síntoma | Solución |
+|---|---|
+| "Address already in use" al arrancar | Identifica el PID que escucha en 5000 y termina ese proceso concreto |
+| Vídeo negro, estado RECONECTANDO | La cámara se reinició sola; espera, reconecta |
+| La torreta nunca conecta | ¿Otro programa tiene el puerto? (monitor Serie del IDE) |
+| No abre el navegador | Solo `127.0.0.1`: usa `http://127.0.0.1:5000` |
+| Registro pausado sin motivo | Necesita EXACTAMENTE una cara visible y con buena luz |

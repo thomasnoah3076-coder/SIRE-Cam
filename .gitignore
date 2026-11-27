@@ -1,0 +1,20 @@
+# Python environments, bytecode and local test artifacts
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+
+# Local face data: photographs and biometric templates
+/rostros/*.npy
+/rostros/*.npz
+/rostros/**/*.jpg
+/rostros/**/*.jpeg
+/rostros/**/*.png
+
+# Per-device settings and credentials
+/web/config.json
+**/camera_secrets.h
+
+# Device firmware backups may contain local network credentials
+/backups/*.bin
