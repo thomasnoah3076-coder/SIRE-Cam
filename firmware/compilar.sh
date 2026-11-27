@@ -75,7 +75,12 @@ while [ $# -gt 0 ]; do
 done
 
 DESTINO="$BASE/$NOMBRE"
-cp -r "$ORIGEN" "$DESTINO"
+if [ -d "$ORIGEN/CameraWebServer" ]; then
+    # Variante ya organizada como exige Arduino: carpeta = nombre del .ino.
+    DESTINO="$ORIGEN/CameraWebServer"
+else
+    cp -r "$ORIGEN" "$DESTINO"
+fi
 
 echo "Compilando $NOMBRE..."
 arduino-cli compile --fqbn "$FQBN" ${OPCIONES[@]+"${OPCIONES[@]}"} "$DESTINO"

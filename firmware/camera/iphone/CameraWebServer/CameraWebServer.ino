@@ -10,8 +10,9 @@
 // ===========================
 // Enter your WiFi credentials
 // ===========================
-const char *ssid = "YOUR_WIFI_SSID";
-const char *password = "YOUR_WIFI_PASSWORD";
+// Copia camera_secrets.h.example a camera_secrets.h y escribe tu red.
+// El archivo real está ignorado por Git.
+#include "camera_secrets.h"
 
 void startCameraServer();
 void setupLedFlash();

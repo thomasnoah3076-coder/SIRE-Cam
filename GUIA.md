@@ -139,32 +139,34 @@ La ESP32 solo conecta a **2.4 GHz**. En el iPhone:
 2. Comprueba que el hotspot emite en 2.4 GHz (canal 1–11). Si el portátil ve el
    canal 149, sigue en 5 GHz y la cámara no podrá conectarse.
 
-### 5.2 Crear una variante local con tus credenciales
+### 5.2 Configurar las credenciales
 
-No edites los sketches versionados ni publiques la clave. Crea una copia
-ignorada por Git:
+El sketch está en `firmware/camera/iphone/CameraWebServer/`, con la carpeta ya
+nombrada como exige Arduino. Las credenciales van en un archivo aparte que Git
+ignora:
 
 ```bash
-cp -r firmware/camera/default firmware/camera/local
-nano firmware/camera/local/CameraWebServer.ino
+cd firmware/camera/iphone/CameraWebServer
+cp camera_secrets.h.example camera_secrets.h
+nano camera_secrets.h
 ```
 
-Sustituye al inicio del archivo:
+Escribe el SSID y la contraseña reales del hotspot:
 
 ```cpp
 const char *ssid = "YOUR_WIFI_SSID";
 const char *password = "YOUR_WIFI_PASSWORD";
 ```
 
-por el nombre y la contraseña reales del hotspot. `firmware/camera/local/`
-está en `.gitignore`, así que esas credenciales no se suben al repositorio.
+`camera_secrets.h` está en `.gitignore`, así que no se sube al repositorio.
+También puedes abrir `CameraWebServer.ino` directamente en Arduino IDE.
 
 ### 5.3 Compilar y grabar
 
-Con `GPIO0` a GND y la cámara alimentada:
+Con `GPIO0` a GND y la cámara alimentada por la tarjeta programadora:
 
 ```bash
-./firmware/compilar.sh camara local --subir --puerto /dev/ttyUSB1
+./firmware/compilar.sh camara iphone --subir --puerto /dev/ttyUSB1
 ```
 
 El puerto del programador suele ser `/dev/ttyUSB1` si la torreta ocupa el
@@ -188,9 +190,13 @@ cambiar. El panel la busca solo.
 
 ### 5.4 Si la cámara se reinicia o da 0 fps
 
+La ESP32-CAM no tiene USB: se alimenta y se graba con la tarjeta programadora.
+Comprueba que su selector esté en **5 V** y que el pin `5V` llegue al pin `5V`
+de la cámara, no solo TX/RX/GND.
+
 Los errores `sccb-ng ... fail`, `ov3660: set_sensor_pll FAILED`,
-`Camera init failed with error 0x20002` o `RTCWDT_RTC_RESET` casi siempre son
-de alimentación o del flex:
+`Camera init failed with error 0x20002`, `frame buffer malloc failed` o
+`RTCWDT_RTC_RESET` casi siempre son de alimentación o del flex:
 
 1. Fuente de 5 V / 2 A dedicada y cable USB corto y firme.
 2. Condensador de 470–1000 µF entre 5 V y GND junto a la placa.
@@ -200,6 +206,9 @@ de alimentación o del flex:
    por software no se cambia.
 6. Aleja la cámara de los servos y de la fuente de los servos: los picos de
    corriente reinician la placa.
+
+Si aparece `frame buffer malloc failed`, la PSRAM no recibe suficiente tensión:
+revisa el selector 5 V/3.3 V del programador antes de cambiar el firmware.
 
 ## 6. Arrancar el panel
 
@@ -311,8 +320,8 @@ CAMARA_URL=http://<ip>:81/stream python3 seg_ros.py
 
 - Fotos, embeddings (`rostros/*.npy`), `web/config.json`, credenciales y copias
   de firmware están excluidos por `.gitignore`.
-- La variante `firmware/camera/local/` también está excluida: es el sitio para
-  tus credenciales reales.
+- `camera_secrets.h` también está excluido: es el sitio para tus credenciales
+  reales. El repositorio solo guarda `camera_secrets.h.example`.
 - Antes de cada commit, revisa `git status --short` y no subas datos
   biométricos ni claves.
 - El panel no se expone a la red: escucha únicamente en `127.0.0.1`.
@@ -323,7 +332,8 @@ CAMARA_URL=http://<ip>:81/stream python3 seg_ros.py
 |---|---|
 | `firmware/turret/esp32/` | Firmware de los servos |
 | `firmware/camera/default/` | Sketch base de la ESP32-CAM (placeholders) |
-| `firmware/camera/iphone/` | Variante para hotspot de iPhone |
+| `firmware/camera/iphone/CameraWebServer/` | Sketch listo para Arduino IDE (hotspot de iPhone) |
+| `firmware/camera/iphone/CameraWebServer/camera_secrets.h.example` | Plantilla de credenciales |
 | `firmware/camera/sam/`, `sihsas/` | Otras variantes de red |
 | `firmware/compilar.sh` | Compila y graba sin pelear con los nombres de carpeta |
 | `modelos/` | YuNet y SFace |

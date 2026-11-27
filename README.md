@@ -25,7 +25,7 @@ repositorio. Configura los sketches con tu red antes de flashearlos.
 | `firmware/turret/esp32/` | Firmware de los servos (pan GPIO18, tilt GPIO19) |
 | `firmware/turret/libraries/ESP32Servo/` | Librería ESP32Servo incluida |
 | `firmware/camera/default/` | Sketch base para ESP32-CAM AI-Thinker |
-| `firmware/camera/iphone/` | Variante para hotspot de iPhone |
+| `firmware/camera/iphone/CameraWebServer/` | Variante para hotspot de iPhone, lista para Arduino IDE |
 | `firmware/camera/sam/` | Variante alternativa de cámara |
 | `firmware/camera/sihsas/` | Variante con diagnóstico WiFi |
 | `firmware/compilar.sh` | Compila y graba los sketches (copia temporal con el nombre correcto) |
@@ -94,15 +94,14 @@ Protocolo Serial (115200 baudios):
 
 ## 3. Flashear la ESP32-CAM
 
-1. Abre una variante, por ejemplo
-   `firmware/camera/iphone/CameraWebServer.ino` o
-   `firmware/camera/sihsas/CameraWebServer.ino`.
-2. Placa: **AI Thinker ESP32-CAM**.
-3. Partition Scheme: **Huge APP (3MB No OTA/1MB SPIFFS)**.
-4. Sustituye `YOUR_WIFI_SSID` y `YOUR_WIFI_PASSWORD` al inicio del sketch por
-   las credenciales locales de tu red. No publiques esos valores.
-5. Sube el sketch **sin** la ESP32 de los servos conectada (para no confundir puertos).
-6. Abre el monitor Serie a **115200** y espera:
+1. Entra en `firmware/camera/iphone/CameraWebServer/`.
+2. Copia `camera_secrets.h.example` a `camera_secrets.h` y escribe ahí el SSID
+   y la contraseña de tu red. El archivo real está ignorado por Git.
+3. Abre `CameraWebServer.ino`; la carpeta ya se llama igual que el sketch.
+4. Placa: **AI Thinker ESP32-CAM**.
+5. Partition Scheme: **Huge APP (3MB No OTA/1MB SPIFFS)**.
+6. Sube el sketch **sin** la ESP32 de los servos conectada (para no confundir puertos).
+7. Abre el monitor Serie a **115200** y espera:
 
 ```
 WiFi conectado
@@ -113,11 +112,13 @@ Stream: http://<CAMERA_IP>:81/stream
 > El ESP32 solo conecta a **2.4 GHz**. En el hotspot del iPhone activa
 > **"Máxima compatibilidad"**. La IP cambia según el hotspot: cópiala del monitor Serie.
 
-> Atajo con `arduino-cli`: crea una copia local ignorada por Git con
-> `cp -r firmware/camera/default firmware/camera/local`, pon tus credenciales en
-> `firmware/camera/local/CameraWebServer.ino` y ejecuta
-> `./firmware/compilar.sh camara local --subir --puerto /dev/ttyUSB1`.
+> Atajo con `arduino-cli`: tras crear `camera_secrets.h`, ejecuta
+> `./firmware/compilar.sh camara iphone --subir --puerto /dev/ttyUSB1`.
 > Al grabar, `GPIO0` debe estar unido a GND; retíralo y pulsa RESET al terminar.
+
+> La ESP32-CAM no tiene USB. Se alimenta y se graba con la tarjeta
+> programadora: `5V` y `GND` a la cámara, más `TX`/`RX` cruzados para grabar.
+> Comprueba que el selector de la programadora esté en **5 V**, no en 3.3 V.
 
 ## 4. Ejecutar los scripts
 
