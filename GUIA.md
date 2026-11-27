@@ -270,8 +270,8 @@ cambio brusco de persona no arrastra la torreta.
 python3 -m unittest discover -s tests -v
 ```
 
-Deben pasar las 6 pruebas del filtro y del límite de velocidad. Para una prueba
-real sin abrir el panel:
+Deben pasar todas las pruebas del filtro, del límite de velocidad y de la
+reconexión del puerto serie. Para una prueba real sin abrir el panel:
 
 ```bash
 CAMARA_URL=http://<ip>:81/stream python3 seg_ros.py

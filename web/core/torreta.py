@@ -6,6 +6,7 @@ la ESP32. Reglas del proyecto:
 - Ángulos siempre saturados: pan 10-170, tilt 20-160.
 - Limitar la frecuencia de envío (0.1 s mínimo) para no saturar la ESP32.
 """
+import os
 import sys
 import threading
 import time
@@ -122,6 +123,7 @@ class ControlTorreta:
         self.modo = "manual"                       # manual | auto | paro
         self.conectada = False
         self.puerto = None
+        self._fallo_serie = False
         self.objetivo = None    # lo publica la visión: dict(visible, cx, cy, t)
         self._ultimo_envio = 0.0
         self._filtro_objetivo = FiltroCentro()
@@ -205,7 +207,7 @@ class ControlTorreta:
             try:
                 serie.write(f"{int(self.pan)},{int(self.tilt)}\n".encode())
             except Exception:
-                pass
+                self._fallo_serie = True
 
     def _enviar_si_toca(self):
         """Envía los ángulos actuales respetando el rate limit."""
@@ -219,7 +221,29 @@ class ControlTorreta:
         try:
             serie.write(f"{int(self.pan)},{int(self.tilt)}\n".encode())
         except Exception:
-            pass
+            self._fallo_serie = True
+
+    def _revisar_conexion(self):
+        """Cierra el puerto si desapareció o si la última escritura falló.
+
+        Al liberar el descriptor, Linux puede reutilizar el mismo ttyUSB y el
+        hilo de reconexión vuelve a encontrar la torreta sin reiniciar la web.
+        """
+        with self._lock:
+            if not self.conectada:
+                return
+            if not self._fallo_serie and os.path.exists(self.puerto or ""):
+                return
+            try:
+                if self._serie is not None:
+                    self._serie.close()
+            except Exception:
+                pass
+            self._serie = None
+            self.conectada = False
+            self.puerto = None
+            self._fallo_serie = False
+            self._eventos.agregar("TORRETA desconectada; reintentando", "torreta")
 
     # ------------------------------------------------------------- bucle
     def _conectar(self):
@@ -242,6 +266,7 @@ class ControlTorreta:
     def _bucle(self):
         intento = 0.0
         while not self._parar.is_set():
+            self._revisar_conexion()
             try:
                 objetivo = self._obtener_objetivo() if self._obtener_objetivo else None
                 with self._lock:

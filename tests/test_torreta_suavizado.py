@@ -1,6 +1,6 @@
 import unittest
 
-from web.core.torreta import FiltroCentro, PASO_MAX, _limitar
+from web.core.torreta import ControlTorreta, FiltroCentro, PASO_MAX, _limitar
 
 
 class FiltroCentroTests(unittest.TestCase):
@@ -64,6 +64,55 @@ class LimiteVelocidadTests(unittest.TestCase):
         self.assertEqual(_limitar(100), PASO_MAX)
         self.assertEqual(_limitar(-100), -PASO_MAX)
         self.assertEqual(_limitar(0.2), 0.2)
+
+
+class EventosFalsos:
+    def __init__(self):
+        self.lista = []
+
+    def agregar(self, texto, tipo):
+        self.lista.append((texto, tipo))
+
+
+class SerieFalsa:
+    def __init__(self):
+        self.cerrada = False
+
+    def close(self):
+        self.cerrada = True
+
+
+class ConexionTorretaTests(unittest.TestCase):
+    def test_puerto_desaparecido_fuerza_reconexion(self):
+        eventos = EventosFalsos()
+        torreta = ControlTorreta(eventos)
+        serie = SerieFalsa()
+        torreta._serie = serie
+        torreta.conectada = True
+        torreta.puerto = "/dev/ttyUSB-inexistente"
+
+        torreta._revisar_conexion()
+
+        self.assertFalse(torreta.conectada)
+        self.assertIsNone(torreta.puerto)
+        self.assertIsNone(torreta._serie)
+        self.assertTrue(serie.cerrada)
+        self.assertTrue(eventos.lista)
+
+    def test_fallo_de_escritura_cierra_el_puerto(self):
+        eventos = EventosFalsos()
+        torreta = ControlTorreta(eventos)
+        serie = SerieFalsa()
+        torreta._serie = serie
+        torreta.conectada = True
+        torreta.puerto = "/dev/null"
+        torreta._fallo_serie = True
+
+        torreta._revisar_conexion()
+
+        self.assertFalse(torreta.conectada)
+        self.assertIsNone(torreta.puerto)
+        self.assertTrue(serie.cerrada)
 
 
 if __name__ == "__main__":
