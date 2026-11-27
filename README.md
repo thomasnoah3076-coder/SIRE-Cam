@@ -3,6 +3,9 @@
 Proyecto de torreta pan/tilt controlada por una ESP32 WROOM-32D, con
 seguimiento visual mediante una ESP32-CAM (AI-Thinker) que transmite por WiFi.
 
+Guía completa desde cero (material, cableado, firmware y presentación):
+[GUIA.md](GUIA.md).
+
 ## Requisitos
 
 - Python 3.10 o posterior y las dependencias de `requirements.txt`.
@@ -25,6 +28,7 @@ repositorio. Configura los sketches con tu red antes de flashearlos.
 | `firmware/camera/iphone/` | Variante para hotspot de iPhone |
 | `firmware/camera/sam/` | Variante alternativa de cámara |
 | `firmware/camera/sihsas/` | Variante con diagnóstico WiFi |
+| `firmware/compilar.sh` | Compila y graba los sketches (copia temporal con el nombre correcto) |
 | `modelos/` | Modelos YuNet y SFace requeridos por visión |
 | `rostros/` | Directorio local de registros; fotos y embeddings no se versionan |
 | `seg_ros.py` | Seguimiento de rostros |
@@ -33,6 +37,8 @@ repositorio. Configura los sketches con tu red antes de flashearlos.
 | `torreta_serial.py` | Módulo común: busca la torreta y solo acepta el puerto que responde `Posicion actual` |
 | `deteccion_figuras.py` | Detección de figuras dibujadas a mano (usado por `seguir_figura_linea.py`) |
 | `web/` | Panel web local: rostros + vídeo + torreta (`python3 web/app.py` → <http://127.0.0.1:5000>) |
+| `web/detectar_camara.py` | Busca la ESP32-CAM en la red actual |
+| `iniciar.sh` | Arranca el panel detectando la cámara |
 | `tests/` | Pruebas unitarias de seguimiento y control |
 
 ## 1. Preparar Python
@@ -106,6 +112,12 @@ Stream: http://<CAMERA_IP>:81/stream
 
 > El ESP32 solo conecta a **2.4 GHz**. En el hotspot del iPhone activa
 > **"Máxima compatibilidad"**. La IP cambia según el hotspot: cópiala del monitor Serie.
+
+> Atajo con `arduino-cli`: crea una copia local ignorada por Git con
+> `cp -r firmware/camera/default firmware/camera/local`, pon tus credenciales en
+> `firmware/camera/local/CameraWebServer.ino` y ejecuta
+> `./firmware/compilar.sh camara local --subir --puerto /dev/ttyUSB1`.
+> Al grabar, `GPIO0` debe estar unido a GND; retíralo y pulsa RESET al terminar.
 
 ## 4. Ejecutar los scripts
 
@@ -240,12 +252,19 @@ vivo anotado y control de la torreta (AUTO/MANUAL/PARO) en una sola página.
 
 ```bash
 cd SIRE-Cam
+./iniciar.sh
+```
+
+El script busca la cámara en la red actual y arranca el panel. Abre
+<http://127.0.0.1:5000> (solo local, nunca expuesto a la red).
+
+Alternativa manual:
+
+```bash
 source .venv/bin/activate
 cp web/config.example.json web/config.json
 python3 web/app.py
 ```
-
-Abre <http://127.0.0.1:5000> (solo local, nunca expuesto a la red).
 
 Si la IP de la cámara cambió:
 
