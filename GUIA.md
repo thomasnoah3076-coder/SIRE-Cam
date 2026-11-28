@@ -190,9 +190,10 @@ cambiar. El panel la busca solo.
 
 ### 5.4 Si la cámara se reinicia o da 0 fps
 
-La ESP32-CAM no tiene USB: se alimenta y se graba con la tarjeta programadora.
+La AI-Thinker no tiene USB: se alimenta y se graba con la tarjeta programadora.
 Comprueba que su selector esté en **5 V** y que el pin `5V` llegue al pin `5V`
-de la cámara, no solo TX/RX/GND.
+de la cámara, no solo TX/RX/GND. La GOOUUU S3-CAM sí tiene USB-C; su
+diagnóstico está en el apartado 5.5.
 
 Los errores `sccb-ng ... fail`, `ov3660: set_sensor_pll FAILED`,
 `Camera init failed with error 0x20002`, `frame buffer malloc failed` o
@@ -209,6 +210,42 @@ Los errores `sccb-ng ... fail`, `ov3660: set_sensor_pll FAILED`,
 
 Si aparece `frame buffer malloc failed`, la PSRAM no recibe suficiente tensión:
 revisa el selector 5 V/3.3 V del programador antes de cambiar el firmware.
+
+### 5.5 GOOUUU ESP32-S3-CAM (N16R8)
+
+Esta placa sustituye a la AI-Thinker cuando se quiere más resolución y PSRAM
+de 8 MB. Tiene dos USB-C: **TTL** (CH340/CH343) y **OTG** (USB nativo). Usa
+uno solo a la vez; para grabar, el **TTL**.
+
+- Módulo: ESP32-S3-WROOM-1 **N16R8** (16 MB flash, 8 MB PSRAM OPI).
+- Sensor: **OV3660** (el sketch también acepta OV2640/OV5640).
+- Modelo de cámara en `board_config.h`: `CAMERA_MODEL_ESP32S3_EYE`.
+- FQBN en `firmware/camera/s3_goouuu/fqbn.txt`:
+  `esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=huge_app`.
+- Red: **iPhone de Santiago** (2.4 GHz, "Máxima compatibilidad").
+
+Para grabar:
+
+1. Conecta el USB-C **TTL** al portátil.
+2. Mantén **BOOT**, pulsa **RST** y suelta **BOOT**.
+3. Ejecuta:
+
+   ```bash
+   ./firmware/compilar.sh camara s3_goouuu --subir --puerto /dev/ttyUSB1
+   ```
+
+   Si la torreta ocupa `ttyUSB0`, la cámara suele quedar en `ttyUSB1`. Si
+   aparece como `ttyACM0`, usa ese puerto.
+4. Abre el monitor a **115200** y copia la IP del mensaje
+   `Stream: http://<CAMERA_IP>:81/stream`.
+5. Arranca el panel con esa URL:
+
+   ```bash
+   CAMARA_URL=http://<CAMERA_IP>:81/stream ./iniciar.sh
+   ```
+
+La variante `s3_goouuu_local` es la misma placa configurada para `MOLINAABRIL`
+(la otra PC). No mezcles los `camera_secrets.h`.
 
 ## 6. Arrancar el panel
 
@@ -318,10 +355,11 @@ CAMARA_URL=http://<ip>:81/stream python3 seg_ros.py
 
 ## 12. Privacidad y repositorio
 
-- Fotos, embeddings (`rostros/*.npy`), `web/config.json`, credenciales y copias
-  de firmware están excluidos por `.gitignore`.
+- Fotos, embeddings (`rostros/*.npy`), `web/config.json`, `panel_local/config.json`,
+  credenciales y copias de firmware están excluidos por `.gitignore`.
 - `camera_secrets.h` también está excluido: es el sitio para tus credenciales
   reales. El repositorio solo guarda `camera_secrets.h.example`.
+- `backups/` está excluido completo: contiene binarios y capturas locales.
 - Antes de cada commit, revisa `git status --short` y no subas datos
   biométricos ni claves.
 - El panel no se expone a la red: escucha únicamente en `127.0.0.1`.
@@ -334,10 +372,14 @@ CAMARA_URL=http://<ip>:81/stream python3 seg_ros.py
 | `firmware/camera/default/` | Sketch base de la ESP32-CAM (placeholders) |
 | `firmware/camera/iphone/CameraWebServer/` | Sketch listo para Arduino IDE (hotspot de iPhone) |
 | `firmware/camera/iphone/CameraWebServer/camera_secrets.h.example` | Plantilla de credenciales |
+| `firmware/camera/s3_goouuu/CameraWebServer/` | GOOUUU ESP32-S3-CAM N16R8 (hotspot de iPhone) |
+| `firmware/camera/s3_goouuu_local/CameraWebServer/` | Variante S3 para la red MOLINAABRIL |
 | `firmware/camera/sam/`, `sihsas/` | Otras variantes de red |
 | `firmware/compilar.sh` | Compila y graba sin pelear con los nombres de carpeta |
 | `modelos/` | YuNet y SFace |
 | `web/` | Panel Flask, cámara, visión y torreta |
+| `panel_local/` | Copia del panel para la otra PC (puerto 5001) |
+| `backups/` | Copias locales de firmware y capturas (ignoradas por Git) |
 | `web/detectar_camara.py` | Busca la cámara en la red local |
 | `iniciar.sh` | Arranque del panel con detección de cámara |
 | `rostros/` | Registros locales (no versionados) |

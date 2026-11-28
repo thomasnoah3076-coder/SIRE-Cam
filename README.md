@@ -26,6 +26,8 @@ repositorio. Configura los sketches con tu red antes de flashearlos.
 | `firmware/turret/libraries/ESP32Servo/` | Librería ESP32Servo incluida |
 | `firmware/camera/default/` | Sketch base para ESP32-CAM AI-Thinker |
 | `firmware/camera/iphone/CameraWebServer/` | Variante para hotspot de iPhone, lista para Arduino IDE |
+| `firmware/camera/s3_goouuu/CameraWebServer/` | GOOUUU ESP32-S3-CAM N16R8 para el hotspot de iPhone |
+| `firmware/camera/s3_goouuu_local/CameraWebServer/` | Variante S3 para la red MOLINAABRIL (otra PC) |
 | `firmware/camera/sam/` | Variante alternativa de cámara |
 | `firmware/camera/sihsas/` | Variante con diagnóstico WiFi |
 | `firmware/compilar.sh` | Compila y graba los sketches (copia temporal con el nombre correcto) |
@@ -37,6 +39,7 @@ repositorio. Configura los sketches con tu red antes de flashearlos.
 | `torreta_serial.py` | Módulo común: busca la torreta y solo acepta el puerto que responde `Posicion actual` |
 | `deteccion_figuras.py` | Detección de figuras dibujadas a mano (usado por `seguir_figura_linea.py`) |
 | `web/` | Panel web local: rostros + vídeo + torreta (`python3 web/app.py` → <http://127.0.0.1:5000>) |
+| `panel_local/` | Copia del panel para la otra PC (puerto 5001, solo vídeo por defecto) |
 | `web/detectar_camara.py` | Busca la ESP32-CAM en la red actual |
 | `iniciar.sh` | Arranca el panel detectando la cámara |
 | `tests/` | Pruebas unitarias de seguimiento y control |
@@ -92,7 +95,9 @@ Protocolo Serial (115200 baudios):
 | `c` | Centrar |
 | `i` | Informar posición actual |
 
-## 3. Flashear la ESP32-CAM
+## 3. Flashear la cámara
+
+### 3.1 ESP32-CAM AI-Thinker
 
 1. Entra en `firmware/camera/iphone/CameraWebServer/`.
 2. Copia `camera_secrets.h.example` a `camera_secrets.h` y escribe ahí el SSID
@@ -119,6 +124,36 @@ Stream: http://<CAMERA_IP>:81/stream
 > La ESP32-CAM no tiene USB. Se alimenta y se graba con la tarjeta
 > programadora: `5V` y `GND` a la cámara, más `TX`/`RX` cruzados para grabar.
 > Comprueba que el selector de la programadora esté en **5 V**, no en 3.3 V.
+
+### 3.2 GOOUUU ESP32-S3-CAM (N16R8)
+
+La placa tiene dos USB-C: **TTL** (CH340/CH343) y **OTG** (USB nativo). Usa uno
+solo a la vez. Para grabar y ver el monitor serie, usa el **TTL**.
+
+1. Entra en `firmware/camera/s3_goouuu/`.
+2. Copia `CameraWebServer/camera_secrets.h.example` a
+   `CameraWebServer/camera_secrets.h` y escribe el SSID y la contraseña.
+3. Conecta el USB-C **TTL** al portátil.
+4. Mantén **BOOT**, pulsa **RST** y suelta **BOOT** para entrar en modo descarga.
+5. Compila y graba:
+
+   ```bash
+   ./firmware/compilar.sh camara s3_goouuu --subir --puerto /dev/ttyUSB1
+   ```
+
+   El FQBN se lee de `firmware/camera/s3_goouuu/fqbn.txt`:
+   `esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=huge_app`.
+6. Abre el monitor a **115200** y espera la IP:
+   `Stream: http://<CAMERA_IP>:81/stream`.
+7. Arranca el panel:
+
+   ```bash
+   CAMARA_URL=http://<CAMERA_IP>:81/stream ./iniciar.sh
+   ```
+
+> La variante `s3_goouuu_local` es la misma placa configurada para la red
+> `MOLINAABRIL` de la otra PC. No la uses en este portátil salvo que cambies
+> `camera_secrets.h`.
 
 ## 4. Ejecutar los scripts
 
