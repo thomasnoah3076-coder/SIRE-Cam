@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TODOARDUINO · PANEL TORRETA</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="placa">
+
+  <!-- ============ BARRA SUPERIOR ============ -->
+  <header class="fila fila-superior">
+    <div class="serigrafia-ref">REV 2.6 · FR-4</div>
+    <h1 class="titulo">TODOARDUINO<span class="titulo-detalle">/ panel de torreta pan·tilt</span></h1>
+    <div class="leds" role="status" aria-label="Estado del sistema">
+      <div class="led"><span class="chip-led led-pwr encendido" id="led-pwr" title="Alimentación"></span>PWR</div>
+      <div class="led"><span class="chip-led led-cam" id="led-cam" title="Cámara"></span>CAM</div>
+      <div class="led"><span class="chip-led led-ser" id="led-ser" title="Puerto serie"></span>SER</div>
+      <div class="led"><span class="chip-led led-trk" id="led-trk" title="Seguimiento"></span>TRK</div>
+    </div>
+    <time class="reloj" id="reloj">--:--:--</time>
+  </header>
+
+  <!-- ============ CUERPO PRINCIPAL ============ -->
+  <main class="cuerpo">
+
+    <!-- ---- PANEL DE VIDEO J1 ---- -->
+    <section class="panel panel-video" aria-label="Vídeo en vivo de la ESP32-CAM">
+      <header class="cabecera-panel">
+        <span class="serigrafia">J1</span>
+        <span class="serigrafia-desc">ENTRADA DE VÍDEO · ESP32-CAM</span>
+        <span class="cabecera-dato"><span id="estado-cam-texto">CONECTANDO</span></span>
+        <span class="cabecera-dato">FPS <output id="medidor-fps">--</output></span>
+      </header>
+      <div class="marco-crt">
+        <div class="esquina esquina-tl"></div><div class="esquina esquina-tr"></div>
+        <div class="esquina esquina-bl"></div><div class="esquina esquina-br"></div>
+        <img id="video" src="/video" alt="Vídeo en vivo anotado de la cámara">
+        <div class="lineas-escaneo" aria-hidden="true"></div>
+        <div class="aviso-sin-senal oculto" id="aviso-sin-senal">
+          <strong>SIN SEÑAL</strong><br><span>reconectando con la cámara…</span>
+        </div>
+
+        <!-- Superpuesto de registro -->
+        <div class="registro-overlay oculto" id="registro-overlay" role="dialog" aria-label="Registro de rostro en curso">
+          <div class="registro-tarjeta">
+            <div class="registro-cabecera">REGISTRANDO · <output id="registro-nombre">--</output></div>
+            <div class="registro-barra" role="progressbar" aria-valuemin="0" aria-valuemax="25">
+              <div class="registro-relleno" id="registro-relleno"></div>
+            </div>
+            <div class="registro-texto">
+              <output id="registro-progreso">0/25</output>
+              <span id="registro-fase">…</span>
+            </div>
+            <p class="registro-ayuda">Mira a la cámara y ve girando un poco la cabeza.</p>
+            <button class="boton boton-rojo" id="boton-cancelar-registro">CANCELAR</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---- COLUMNA DERECHA ---- -->
+    <aside class="columna-derecha">
+
+      <!-- Zócalos U3 -->
+      <section class="panel panel-zocalos" aria-label="Gestor de rostros">
+        <header class="cabecera-panel">
+          <span class="serigrafia">U3</span>
+          <span class="serigrafia-desc">MEMORIA DE ROSTROS · 5 ZÓCALOS</span>
+          <span class="cabecera-dato"><output id="contador-zocalos">0/5</output></span>
+        </header>
+        <div class="zocalos" id="zocalos"><!-- los 5 zócalos se generan aquí --></div>
+      </section>
+
+      <!-- Torreta U2 -->
+      <section class="panel panel-torreta" aria-label="Control de la torreta">
+        <header class="cabecera-panel">
+          <span class="serigrafia">U2</span>
+          <span class="serigrafia-desc">CONTROL DE TORRETA · ESP32 WROOM-32D</span>
+          <span class="cabecera-dato" id="estado-torreta-texto">DESCONECTADA</span>
+        </header>
+
+        <div class="interruptor-modo" role="radiogroup" aria-label="Modo de operación">
+          <button class="posicion" id="modo-manual" aria-pressed="false" data-modo="manual">MANUAL</button>
+          <span class="interruptor-indicador" aria-hidden="true"></span>
+          <button class="posicion" id="modo-auto" aria-pressed="false" data-modo="auto">AUTO</button>
+        </div>
+
+        <div class="controles-modo">
+          <div class="cruceta" aria-label="Movimiento manual">
+            <span></span>
+            <button class="boton boton-cruceta" data-cmd="w" aria-label="Arriba (w)">▲</button>
+            <span></span>
+            <button class="boton boton-cruceta" data-cmd="a" aria-label="Izquierda (a)">◀</button>
+            <button class="boton boton-cruceta" data-cmd="c" aria-label="Centrar (c)">◎</button>
+            <button class="boton boton-cruceta" data-cmd="d" aria-label="Derecha (d)">▶</button>
+            <span></span>
+            <button class="boton boton-cruceta" data-cmd="s" aria-label="Abajo (s)">▼</button>
+            <span></span>
+          </div>
+
+          <label class="deslizador">
+            <span class="etiqueta">PAN <output id="valor-pan">90</output>°</span>
+            <input type="range" id="deslizador-pan" min="10" max="170" value="90" aria-label="Ángulo horizontal (pan)">
+          </label>
+          <label class="deslizador">
+            <span class="etiqueta">TILT <output id="valor-tilt">90</output>°</span>
+            <input type="range" id="deslizador-tilt" min="20" max="160" value="90" aria-label="Ángulo vertical (tilt)">
+          </label>
+
+          <button class="boton boton-centrar" id="boton-centrar">CENTRAR (c)</button>
+        </div>
+
+        <button class="boton boton-paro" id="boton-paro">■ PARADA</button>
+
+        <div class="lecturas">
+          <div class="lectura"><span class="serigrafia">R3</span> PAN <output id="lectura-pan">90</output>°</div>
+          <div class="lectura"><span class="serigrafia">R4</span> TILT <output id="lectura-tilt">90</output>°</div>
+          <div class="lectura"><span class="serigrafia">GPIO18/GPIO19</span> SER <output id="lectura-puerto">--</output></div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- ============ BARRA INFERIOR ============ -->
+  <footer class="fila fila-inferior">
+    <section class="panel panel-terminal" aria-label="Registro de eventos">
+      <header class="cabecera-panel">
+        <span class="serigrafia">R1</span>
+        <span class="serigrafia-desc">TERMINAL DE EVENTOS</span>
+        <label class="interruptor-autoscroll"><input type="checkbox" id="auto-scroll" checked> AUTO</label>
+      </header>
+      <div class="terminal" id="terminal" tabindex="0" aria-live="polite"></div>
+    </section>
+
+    <section class="panel panel-medidores" aria-label="Medidores">
+      <header class="cabecera-panel">
+        <span class="serigrafia">R2</span>
+        <span class="serigrafia-desc">TELEMETRÍA</span>
+      </header>
+      <div class="medidores">
+        <div class="medidor"><span class="etiqueta-medidor">FPS CÁMARA</span><output id="m-fps">--</output></div>
+        <div class="medidor"><span class="etiqueta-medidor">DETECCIÓN</span><output id="m-det">-- ms</output></div>
+        <div class="medidor"><span class="etiqueta-medidor">RECONOC.</span><output id="m-rec">-- ms</output></div>
+        <div class="medidor"><span class="etiqueta-medidor">CARAS</span><output id="m-caras">0</output></div>
+        <div class="medidor"><span class="etiqueta-medidor">MODO</span><output id="m-modo">MANUAL</output></div>
+        <div class="medidor"><span class="etiqueta-medidor">OBJETIVO</span><output id="m-objetivo">NINGUNO</output></div>
+      </div>
+    </section>
+  </footer>
+
+  <!-- ============ MODALES ============ -->
+  <div class="modal oculto" id="modal-registro" role="dialog" aria-modal="true" aria-label="Registrar rostro">
+    <div class="tarjeta-modal">
+      <div class="modal-cabecera">REGISTRAR NUEVO ROSTRO</div>
+      <label class="campo">
+        <span>NOMBRE</span>
+        <input id="entrada-nombre" maxlength="24" autocomplete="off" spellcheck="false"
+               placeholder="letras, números, - y _">
+      </label>
+      <p class="modal-ayuda" id="modal-registro-ayuda">Se tomarán 25 capturas desde la cámara.</p>
+      <p class="modal-aviso oculto" id="modal-registro-aviso"></p>
+      <div class="modal-botones">
+        <button class="boton" id="modal-registro-cancelar">CANCELAR</button>
+        <button class="boton boton-primario" id="modal-registro-aceptar">REGISTRAR</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal oculto" id="modal-eliminar" role="dialog" aria-modal="true" aria-label="Eliminar rostro">
+    <div class="tarjeta-modal">
+      <div class="modal-cabecera modal-cabecera-roja">ELIMINAR ROSTRO</div>
+      <p class="modal-texto">Se borrará el registro de <strong id="eliminar-nombre">--</strong>
+        y su miniatura. No se puede deshacer.</p>
+      <div class="modal-botones">
+        <button class="boton" id="modal-eliminar-cancelar">NO</button>
+        <button class="boton boton-rojo" id="modal-eliminar-aceptar">SÍ, ELIMINAR</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="aviso-flotante oculto" id="toast" role="status"></div>
+
+  <!-- decoración de placa: pistas a 45° -->
+  <div class="pistas" aria-hidden="true">
+    <span class="pista pista-1"></span><span class="pista pista-2"></span>
+    <span class="pista pista-3"></span><span class="pista pista-4"></span>
+    <span class="agujero agujero-tl"></span><span class="agujero agujero-tr"></span>
+    <span class="agujero agujero-bl"></span><span class="agujero agujero-br"></span>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
