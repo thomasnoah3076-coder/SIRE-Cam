@@ -20,15 +20,15 @@ PAN_MIN, PAN_MAX = 10, 170
 TILT_MIN, TILT_MAX = 20, 160
 INTERVALO_ENVIO = 0.1        # s mínimo entre escrituras al serie
 PASO_MANUAL = 4              # grados por w/a/s/d
-GANANCIA = 0.03              # control proporcional (grados por píxel)
-PASO_MAX = 0.5               # grados por ciclo de 50 ms: máximo 10°/s
-ZONA_MUERTA = 35             # px
-ALFA_SUAVIZADO = 0.15        # peso de la medida nueva en el centro suavizado (EMA)
-VISTOS_MIN = 3               # fotogramas seguidos antes de aceptar una posición
-SALTO_MAX = 45               # px por fotograma; mayor suele ser un cambio de identidad
-CONFIRMAR_SALTO = 3          # muestras coherentes para aceptar un salto de posición
-RADIO_CANDIDATO = 24         # px de tolerancia entre muestras del salto
-PERDIDA_MAX = 3.0            # s sin ver el objetivo antes de quedarse quieto
+GANANCIA = 0.045             # control proporcional (grados por píxel), suave
+PASO_MAX = 1.0               # grados por ciclo de 50 ms: hasta 20°/s
+ZONA_MUERTA = 35             # px: bien dentro del círculo (radio visible 30 px)
+ALFA_SUAVIZADO = 0.30        # peso de la medida nueva en el centro suavizado (EMA)
+VISTOS_MIN = 2               # fotogramas seguidos antes de aceptar una posición
+SALTO_MAX = 80               # px por fotograma; mayor suele ser un cambio de identidad
+CONFIRMAR_SALTO = 2          # muestras coherentes para aceptar un salto de posición
+RADIO_CANDIDATO = 40         # px de tolerancia entre muestras del salto
+PERDIDA_MAX = 0.3            # s sin ver el objetivo antes de quedarse quieto (conservador)
 REINTENTO_CONEXION = 5.0     # s entre intentos de conectar la torreta
 
 
@@ -127,6 +127,10 @@ class ControlTorreta:
         self.objetivo = None    # lo publica la visión: dict(visible, cx, cy, t)
         self._ultimo_envio = 0.0
         self._filtro_objetivo = FiltroCentro()
+        self._ultimo_centro = None      # último centro filtrado, para no parar entre frames
+        self._ultimo_t_visto = 0.0
+        self._ultimo_ancho = 320        # dimensiones del frame (actualizadas al ver objetivo)
+        self._ultimo_alto = 240
         self._hilo = threading.Thread(target=self._bucle, name="torreta", daemon=True)
 
     # ---------------------------------------------------------------- API
@@ -283,11 +287,19 @@ class ControlTorreta:
                 continue
 
             # --- modo AUTO: sigue al objetivo publicado por la visión ---
-            if modo == "auto" and objetivo is not None and objetivo.get("visible"):
+            ahora = time.time()
+            objetivo_visible = objetivo is not None and objetivo.get("visible")
+
+            if modo == "auto" and objetivo_visible:
+                # Objetivo visible (identidad confirmada): actualizar filtro, último centro y dimensiones
                 centro = self._filtro_objetivo.actualizar(objetivo["cx"], objetivo["cy"])
                 if centro is not None:
-                    ex = centro[0] - objetivo["ancho"] / 2
-                    ey = centro[1] - objetivo["alto"] / 2
+                    self._ultimo_centro = centro
+                    self._ultimo_t_visto = ahora
+                    self._ultimo_ancho = objetivo["ancho"]
+                    self._ultimo_alto = objetivo["alto"]
+                    ex = centro[0] - self._ultimo_ancho / 2
+                    ey = centro[1] - self._ultimo_alto / 2
                     if abs(ex) > ZONA_MUERTA or abs(ey) > ZONA_MUERTA:
                         with self._lock:
                             if abs(ex) > ZONA_MUERTA:
@@ -298,7 +310,10 @@ class ControlTorreta:
                             self.tilt = max(TILT_MIN, min(TILT_MAX, self.tilt))
                         self._enviar_si_toca()
             else:
-                # Objetivo perdido/modo manual: readquirir con confirmación,
-                # sin arrastrar el filtro ni saltar a una cara distinta.
+                # Objetivo no visible (perdido o identidad no confirmada):
+                # frenamos en seco y reseteamos memoria.
+                # No continuamos moviéndonos hacia el último centro: eso causa
+                # movimientos agresivos cuando la identidad cambia a "DESCONOCIDO".
                 self._filtro_objetivo.reiniciar()
+                self._ultimo_centro = None
             time.sleep(0.05)
