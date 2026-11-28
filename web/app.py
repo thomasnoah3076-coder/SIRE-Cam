@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Web local del proyecto TodoArduino: rostros + video + torreta en una página.
+"""Web local del proyecto SIRE-Cam: rostros + video + torreta en una página.
 
 Arranque:      python web/app.py           (o .venv/bin/python web/app.py)
 URL:           http://127.0.0.1:5000  (solo localhost, nunca expuesto)
