@@ -14,8 +14,10 @@ __pycache__/
 
 # Per-device settings and credentials
 /web/config.json
+/panel_local/config.json
 **/camera_secrets.h
 /firmware/camera/local/
 
-# Device firmware backups may contain local network credentials
-/backups/*.bin
+# Local firmware backups, test captures and per-device images
+/backups/*
+!/backups/.gitkeep

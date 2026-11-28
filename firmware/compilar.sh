@@ -10,6 +10,7 @@
 #   ./firmware/compilar.sh torreta --subir --puerto /dev/ttyUSB0
 #   ./firmware/compilar.sh camara
 #   ./firmware/compilar.sh camara iphone --subir --puerto /dev/ttyUSB1
+#   ./firmware/compilar.sh camara s3_goouuu --subir --puerto /dev/ttyUSB1
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,7 +20,7 @@ BASE="$(mktemp -d)"
 trap 'rm -rf "$BASE"' EXIT
 
 uso() {
-    sed -n '7,12p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '8,13p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
 }
 
@@ -53,6 +54,10 @@ case "$TIPO" in
         fi
         NOMBRE="CameraWebServer"
         FQBN="$FQBN_CAMARA"
+        # Cada variante puede fijar su propia placa en fqbn.txt.
+        if [ -f "$ORIGEN/fqbn.txt" ]; then
+            FQBN="$(tr -d '\r\n' < "$ORIGEN/fqbn.txt")"
+        fi
         OPCIONES=()
         ;;
     *)
@@ -76,8 +81,8 @@ done
 
 DESTINO="$BASE/$NOMBRE"
 if [ -d "$ORIGEN/CameraWebServer" ]; then
-    # Variante ya organizada como exige Arduino: carpeta = nombre del .ino.
-    DESTINO="$ORIGEN/CameraWebServer"
+    # Variante organizada como exige Arduino: solo se copia el sketch.
+    cp -r "$ORIGEN/CameraWebServer" "$DESTINO"
 else
     cp -r "$ORIGEN" "$DESTINO"
 fi
