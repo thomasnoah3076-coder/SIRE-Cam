@@ -1,5 +1,5 @@
 "use strict";
-/* TODOARDUINO · panel de torreta: lógica de la interfaz.
+/* SIRE-Cam · panel de torreta: lógica de la interfaz.
    Vanilla JS, sin dependencias externas (funciona sin internet). */
 
 const $ = (sel) => document.querySelector(sel);
