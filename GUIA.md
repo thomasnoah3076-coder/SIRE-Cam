@@ -112,7 +112,7 @@ Arduino exige que la carpeta se llame igual que el `.ino`.
 Prueba el cableado y el sentido de giro **sin cámara**:
 
 ```bash
-python3 probar_torreta.py
+python3 scripts/probar_torreta.py
 ```
 
 Centra en 90/90, barre pan y tilt, y abre un modo interactivo con `w/a/s/d`,
@@ -284,7 +284,7 @@ puerto serie cada 5 segundos.
 4. Pulsa **SEGUIR** en la persona que quieras seguir: la torreta pasa a **AUTO**.
 5. **BORRAR** elimina el registro y la miniatura, con confirmación.
 
-Los `.npy` son compatibles con `registrar_rostro.py` y `reconocer_rostro.py`, en
+Los `.npy` son compatibles con `scripts/registrar_rostro.py` y `scripts/reconocer_rostro.py`, en
 ambos sentidos.
 
 ## 8. Modos y ajustes
@@ -320,7 +320,7 @@ Deben pasar todas las pruebas del filtro, del límite de velocidad y de la
 reconexión del puerto serie. Para una prueba real sin abrir el panel:
 
 ```bash
-CAMARA_URL=http://<ip>:81/stream python3 seg_ros.py
+CAMARA_URL=http://<ip>:81/stream python3 scripts/seg_ros.py
 ```
 
 ## 10. Lista para la presentación
@@ -384,4 +384,4 @@ CAMARA_URL=http://<ip>:81/stream python3 seg_ros.py
 | `iniciar.sh` | Arranque del panel con detección de cámara |
 | `rostros/` | Registros locales (no versionados) |
 | `tests/` | Pruebas del suavizado y del límite de velocidad |
-| `seg_ros.py`, `seguir_figura_linea.py` | Scripts de escritorio originales |
+| `scripts/seg_ros.py`, `scripts/seguir_figura_linea.py` | Scripts de escritorio originales |

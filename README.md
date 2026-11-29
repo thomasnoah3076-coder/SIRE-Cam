@@ -33,11 +33,12 @@ repositorio. Configura los sketches con tu red antes de flashearlos.
 | `firmware/compilar.sh` | Compila y graba los sketches (copia temporal con el nombre correcto) |
 | `modelos/` | Modelos YuNet y SFace requeridos por visión |
 | `rostros/` | Directorio local de registros; fotos y embeddings no se versionan |
-| `seg_ros.py` | Seguimiento de rostros |
-| `seguir_figura_linea.py` | Seguimiento de triángulo / cuadrado / círculo |
-| `probar_torreta.py` | Prueba de cableado: centra, barre y permite mover a mano |
-| `torreta_serial.py` | Módulo común: busca la torreta y solo acepta el puerto que responde `Posicion actual` |
-| `deteccion_figuras.py` | Detección de figuras dibujadas a mano (usado por `seguir_figura_linea.py`) |
+| `scripts/` | Scripts de escritorio: prueba de torreta, rostros y seguimiento de figuras |
+| `scripts/seg_ros.py` | Seguimiento de rostros |
+| `scripts/seguir_figura_linea.py` | Seguimiento de triángulo / cuadrado / círculo |
+| `scripts/probar_torreta.py` | Prueba de cableado: centra, barre y permite mover a mano |
+| `scripts/torreta_serial.py` | Módulo común: busca la torreta y solo acepta el puerto que responde `Posicion actual` |
+| `scripts/deteccion_figuras.py` | Detección de figuras dibujadas a mano (usado por `scripts/seguir_figura_linea.py`) |
 | `web/` | Panel web local: rostros + vídeo + torreta (`python3 web/app.py` → <http://127.0.0.1:5000>) |
 | `panel_local/` | Copia del panel para la otra PC (puerto 5001, solo vídeo por defecto) |
 | `web/detectar_camara.py` | Busca la ESP32-CAM en la red actual |
@@ -163,13 +164,13 @@ Indica la dirección de la cámara mediante una variable de entorno:
 export CAMARA_URL="http://<CAMERA_IP>:81/stream"
 export PUERTO_ESP32="/dev/ttyUSB0"   # opcional, si la autodetección falla
 
-python3 seg_ros.py
+python3 scripts/seg_ros.py
 # o
-python3 seguir_figura_linea.py
+python3 scripts/seguir_figura_linea.py
 ```
 
-- `seg_ros.py`: detecta rostros y mantiene la cara centrada. `q` para salir.
-- `seguir_figura_linea.py`: `1` triángulo, `2` cuadrado, `3` círculo, `q` salir.
+- `scripts/seg_ros.py`: detecta rostros y mantiene la cara centrada. `q` para salir.
+- `scripts/seguir_figura_linea.py`: `1` triángulo, `2` cuadrado, `3` círculo, `q` salir.
 
 Ajuste del seguimiento (al inicio de cada script):
 
@@ -187,7 +188,7 @@ Si los servos giran al revés, invierte el signo del paso en el eje correspondie
 (los servos pueden estar montados en espejo). Con el montaje actual el sentido
 es correcto.
 
-### Detección de figuras (`deteccion_figuras.py`)
+### Detección de figuras (`scripts/deteccion_figuras.py`)
 
 Diseñada para dibujos a mano (lápiz o marcador) sobre papel, aunque tengan
 esquinas sin cerrar, varias pasadas o renglones:
@@ -223,7 +224,7 @@ sentido de giro de los servos:
 
 ```bash
 source .venv/bin/activate
-python3 probar_torreta.py
+python3 scripts/probar_torreta.py
 ```
 
 Qué hace:
@@ -237,10 +238,10 @@ Qué hace:
 Opciones útiles:
 
 ```bash
-python3 probar_torreta.py --puerto /dev/ttyUSB0
-python3 probar_torreta.py --paso 20 --espera 0.4
-python3 probar_torreta.py --sin-barrido          # solo modo interactivo
-python3 probar_torreta.py --sin-interactivo      # solo el barrido
+python3 scripts/probar_torreta.py --puerto /dev/ttyUSB0
+python3 scripts/probar_torreta.py --paso 20 --espera 0.4
+python3 scripts/probar_torreta.py --sin-barrido          # solo modo interactivo
+python3 scripts/probar_torreta.py --sin-interactivo      # solo el barrido
 ```
 
 ## 6. Alimentación
@@ -314,7 +315,7 @@ CAMARA_URL=http://<ip-de-la-camara>:81/stream python3 web/app.py
   cámara (con progreso en vivo y CANCELAR seguro); SEGUIR elige a quién sigue
   la torreta y activa el modo AUTO (se guarda localmente en `web/config.json`); BORRAR
   elimina registro y miniatura (modal de confirmación). Compatible con los
-  `.npy` de `registrar_rostro.py` / `reconocer_rostro.py`, en ambos sentidos.
+  `.npy` de `scripts/registrar_rostro.py` / `scripts/reconocer_rostro.py`, en ambos sentidos.
 - **J1 · Vídeo**: stream MJPEG anotado con cajas, nombres, similitud y
   retícula. Indicador CONECTANDO/RECONECTANDO/SIN SEÑAL y contador de FPS.
 - **U2 · Torreta**: interruptor AUTO/MANUAL, cruceta (también con las flechas
@@ -327,7 +328,7 @@ CAMARA_URL=http://<ip-de-la-camara>:81/stream python3 web/app.py
 
 - Un único hilo dueño de la cámara (reconexión automática; usa el último JPEG
   del búfer para evitar retraso) y un único hilo dueño del puerto serie (con
-  verificación vía `torreta_serial.py` y límite de envío de 10 órdenes/s).
+  verificación vía `scripts/torreta_serial.py` y límite de envío de 10 órdenes/s).
 - YuNet en cada fotograma (~2 ms) y SFace solo al aparecer una cara y luego
   cada 6 fotogramas; entre medias la identidad se mantiene por proximidad de
   cajas y sobrevive a fallos aislados de detección (memoria de ~10 fotogramas).
