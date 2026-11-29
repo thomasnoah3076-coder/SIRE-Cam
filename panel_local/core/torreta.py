@@ -1,6 +1,6 @@
 """Control de la torreta pan/tilt: conexión serie, modos y envío limitado.
 
-Reutiliza torreta_serial.py (del directorio padre) para localizar y verificar
+Reutiliza scripts/torreta_serial.py para localizar y verificar
 la ESP32. Reglas del proyecto:
 - Nunca abrir el puerto dos veces: un solo hilo dueño con lock.
 - Ángulos siempre saturados: pan 10-170, tilt 20-160.
@@ -12,8 +12,8 @@ import threading
 import time
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parents[2]          # .../TodoArduino
-sys.path.insert(0, str(BASE))
+BASE = Path(__file__).resolve().parents[2]          # raíz del proyecto
+sys.path.insert(0, str(BASE / "scripts"))
 from torreta_serial import abrir_torreta  # noqa: E402
 
 PAN_MIN, PAN_MAX = 10, 170

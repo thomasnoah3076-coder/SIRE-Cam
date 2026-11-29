@@ -26,7 +26,7 @@ import numpy as np
 
 from torreta_serial import abrir_torreta
 
-BASE = Path(__file__).parent
+BASE = Path(__file__).resolve().parent.parent  # raíz del proyecto
 DIR_ROSTROS = BASE / "rostros"
 MODELO_YUNET = BASE / "modelos" / "face_detection_yunet_2023mar.onnx"
 MODELO_SFACE = BASE / "modelos" / "face_recognition_sface_2021dec.onnx"

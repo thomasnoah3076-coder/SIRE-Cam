@@ -1,7 +1,7 @@
 """Registro de rostros desde la web: 25 capturas desde la ESP32-CAM.
 
 Compatibilidad: guarda rostros/<nombre>.npy con el mismo formato que
-registrar_rostro.py, así reconocer_rostro.py sigue funcionando.
+scripts/registrar_rostro.py, así scripts/reconocer_rostro.py sigue funcionando.
 Escritura atómica: temporal + os.replace; cancelar no deja archivos a medias.
 """
 import os

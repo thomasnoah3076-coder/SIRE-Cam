@@ -13,7 +13,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-BASE = Path(__file__).resolve().parents[2]      # .../TodoArduino
+BASE = Path(__file__).resolve().parents[2]      # raíz del proyecto
 DIR_ROSTROS = BASE / "rostros"
 MODELO_YUNET = BASE / "modelos" / "face_detection_yunet_2023mar.onnx"
 MODELO_SFACE = BASE / "modelos" / "face_recognition_sface_2021dec.onnx"
